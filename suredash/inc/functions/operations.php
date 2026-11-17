@@ -14,13 +14,185 @@ if ( ! defined( 'ABSPATH' ) ) {
 use SureDashboard\Inc\Utils\Helper;
 
 /**
+ * Normalize a read-cache key: a post ID, or a named scope such as 'spaces' or 'forum:108'.
+ *
+ * @param int|string $key Post ID or named scope.
+ * @return string
+ * @since 1.13.2
+ */
+function sd_read_cache_key( $key ) {
+	return is_numeric( $key ) ? (string) absint( $key ) : (string) $key;
+}
+
+/**
+ * Get the current read-cache version of a post (or of a named scope such as 'spaces').
+ *
+ * The version lives in the object cache, never in the database. Any change to the post
+ * sets a new version (see sd_read_cache_bump()), so data saved under an older version
+ * is ignored on the next read.
+ *
+ * @param int|string $post_id Post ID or named scope.
+ * @return string
+ * @since 1.13.2
+ */
+function sd_read_cache_version( $post_id ) {
+	$key     = 'ver:' . sd_read_cache_key( $post_id );
+	$version = wp_cache_get( $key, SUREDASHBOARD_READ_CACHE_GROUP );
+
+	if ( $version === false ) {
+		$version = microtime();
+
+		// Another request may have created the version first; use theirs. If the cache
+		// cannot store it at all, keep this fresh version so no shared data matches it.
+		if ( ! wp_cache_add( $key, $version, SUREDASHBOARD_READ_CACHE_GROUP, HOUR_IN_SECONDS ) ) {
+			$existing = wp_cache_get( $key, SUREDASHBOARD_READ_CACHE_GROUP );
+			$version  = $existing === false ? $version : $existing;
+		}
+	}
+
+	return (string) $version;
+}
+
+/**
+ * Set a new read-cache version for a post (or a named scope), so its cached reads are ignored from now on.
+ *
+ * Also hooked to term relationship changes, which pass the post ID first.
+ *
+ * @param int|string $post_id Post ID or named scope.
+ * @return void
+ * @since 1.13.2
+ */
+function sd_read_cache_bump( $post_id ): void {
+	wp_cache_set( 'ver:' . sd_read_cache_key( $post_id ), microtime(), SUREDASHBOARD_READ_CACHE_GROUP, HOUR_IN_SECONDS );
+}
+
+/**
+ * Set a new read-cache version when a post is saved, deleted or its cache is cleaned.
+ *
+ * A change to a space (create, status change, trash, delete) can change which space shows
+ * a forum, so it also resets the cached forum-to-space answers.
+ *
+ * @param int           $post_id Post ID.
+ * @param \WP_Post|null $post    Post object, when the hook passes one.
+ * @return void
+ * @since 1.13.2
+ */
+function sd_read_cache_bump_on_post_change( $post_id, $post = null ): void {
+	sd_read_cache_bump( $post_id );
+
+	$post_type = $post instanceof \WP_Post ? $post->post_type : get_post_type( $post_id );
+	if ( $post_type === SUREDASHBOARD_POST_TYPE ) {
+		sd_read_cache_bump( 'spaces' );
+	}
+}
+
+/**
+ * Set a new read-cache version when post meta is added, updated or deleted.
+ *
+ * @param int|array<int> $meta_ids  Meta ID(s), unused.
+ * @param int            $object_id Post ID. 0 when one meta key is deleted from all posts.
+ * @param string         $meta_key  Meta key.
+ * @return void
+ * @since 1.13.2
+ */
+function sd_read_cache_bump_on_meta_change( $meta_ids, $object_id, $meta_key = '' ): void {
+	// A space's forum link changed, so the cached forum-to-space answers may be wrong.
+	if ( $meta_key === 'feed_group_id' ) {
+		sd_read_cache_bump( 'spaces' );
+	}
+
+	// No post ID when one key is deleted from all posts, see sd_read_cache_bump_on_meta_delete_all().
+	if ( $object_id ) {
+		sd_read_cache_bump( $object_id );
+	}
+}
+
+/**
+ * Set a new read-cache version for every post that has a meta key about to be deleted from all posts.
+ *
+ * The delete_post_meta_by_key() function gives no post ID, so the posts are looked up before their rows go.
+ * Not every object cache can flush one group, so each post gets its own new version instead.
+ *
+ * @param array<int> $meta_ids  Meta IDs, unused.
+ * @param int        $object_id Post ID. 0 when one meta key is deleted from all posts.
+ * @param string     $meta_key  Meta key.
+ * @return void
+ * @since 1.13.2
+ */
+function sd_read_cache_bump_on_meta_delete_all( $meta_ids, $object_id, $meta_key = '' ): void {
+	if ( $object_id || $meta_key === '' ) {
+		return;
+	}
+
+	$rows = sd_query()->select( 'post_id' )->from( 'postmeta' )->where( 'meta_key', $meta_key )->get( ARRAY_A );
+	if ( ! is_array( $rows ) ) {
+		return;
+	}
+
+	foreach ( array_unique( array_column( $rows, 'post_id' ) ) as $post_id ) {
+		sd_read_cache_bump( $post_id );
+	}
+}
+
+/**
+ * Get the cached raw reads of a post.
+ *
+ * Data is stored with the version it was read under, in the same format as
+ * wp_cache_get_salted() (WordPress 6.9), which is not available on older versions.
+ *
+ * @param int|string $post_id Post ID or named scope.
+ * @param string     $version Version from sd_read_cache_version(), read before any SQL.
+ * @return array<string, mixed> Cached reads ('meta', 'fields', 'exists', 'terms'), or an empty array.
+ * @since 1.13.2
+ */
+function sd_read_cache_get( $post_id, $version ) {
+	$cache = wp_cache_get( sd_read_cache_key( $post_id ), SUREDASHBOARD_READ_CACHE_GROUP );
+
+	return is_array( $cache ) && isset( $cache['salt'] ) && $cache['salt'] === $version && is_array( $cache['data'] ?? null ) ? $cache['data'] : [];
+}
+
+/**
+ * Save the cached raw reads of a post.
+ *
+ * Pass the version read before the SQL ran: if the post changed meanwhile, the saved
+ * data then carries the old version and fails the next check instead of serving stale values.
+ *
+ * @param int|string           $post_id Post ID or named scope.
+ * @param array<string, mixed> $data    Cached reads ('meta', 'fields', 'exists', 'terms').
+ * @param string               $version Version from sd_read_cache_version(), read before the SQL.
+ * @return void
+ * @since 1.13.2
+ */
+function sd_read_cache_set( $post_id, $data, $version ): void {
+	wp_cache_set(
+		sd_read_cache_key( $post_id ),
+		[
+			'data' => $data,
+			'salt' => $version,
+		],
+		SUREDASHBOARD_READ_CACHE_GROUP,
+		HOUR_IN_SECONDS
+	);
+}
+
+/**
  * Check if a post exists.
  *
  * @param int $post_id Post ID.
  * @return bool
  */
 function sd_post_exists( $post_id ) {
-	return boolval( sd_query()->select( 'ID' )->from( 'posts' )->where( 'ID', $post_id )->get() );
+	$version = sd_read_cache_version( $post_id );
+	$cache   = sd_read_cache_get( $post_id, $version );
+
+	if ( isset( $cache['exists'] ) ) {
+		return $cache['exists'];
+	}
+
+	$cache['exists'] = boolval( sd_query()->select( 'ID' )->from( 'posts' )->where( 'ID', $post_id )->get() );
+	sd_read_cache_set( $post_id, $cache, $version );
+
+	return $cache['exists'];
 }
 
 /**
@@ -91,14 +263,25 @@ function sd_get_post( $post_id ) {
 		return get_post( $post_id );
 	}
 
-	$post_exists = sd_post_exists( $post_id );
+	$version = sd_read_cache_version( $post_id );
+	$cache   = sd_read_cache_get( $post_id, $version );
 
-	if ( ! $post_exists ) {
+	// A post already known to be missing needs no query.
+	if ( isset( $cache['exists'] ) && ! $cache['exists'] ) {
 		return null;
 	}
 
+	// One query: an empty result means the post does not exist. The full row is not cached,
+	// WordPress keeps its own copy of post rows.
 	$post = sd_query()->select( '*' )->from( 'posts' )->where( 'ID', $post_id )->get();
-	return is_array( $post ) && isset( $post[0] ) ? $post[0] : null;
+	$post = is_array( $post ) && isset( $post[0] ) ? $post[0] : null;
+
+	if ( ! isset( $cache['exists'] ) ) {
+		$cache['exists'] = $post !== null;
+		sd_read_cache_set( $post_id, $cache, $version );
+	}
+
+	return $post;
 }
 
 /**
@@ -202,26 +385,33 @@ function sd_get_post_meta( $post_id, $key = '', $single = false ) {
 		return get_post_meta( $post_id, $key, $single );
 	}
 
-	$meta = sd_query()->select( 'meta_value' )->from( 'postmeta' )->where( 'post_id', $post_id )->matchWhere( 'meta_key', $key )->get( ARRAY_A );
+	$key     = (string) $key;
+	$version = sd_read_cache_version( $post_id );
+	$cache   = sd_read_cache_get( $post_id, $version );
 
-	// Return appropriate empty value based on $single parameter.
-	if ( ! $meta || ! is_array( $meta ) ) {
-		return $single ? '' : [];
+	if ( isset( $cache['meta'] ) && array_key_exists( $key, $cache['meta'] ) ) {
+		$raw_values = $cache['meta'][ $key ];
+	} else {
+		$meta       = sd_query()->select( 'meta_value' )->from( 'postmeta' )->where( 'post_id', $post_id )->matchWhere( 'meta_key', $key )->get( ARRAY_A );
+		$raw_values = is_array( $meta ) ? array_column( $meta, 'meta_value' ) : [];
+
+		// Large values (page builder data) stay out of the cache so each save stays small.
+		if ( strlen( implode( '', $raw_values ) ) <= SUREDASHBOARD_READ_CACHE_MAX_BYTES ) {
+			$cache['meta'][ $key ] = $raw_values;
+			sd_read_cache_set( $post_id, $cache, $version );
+		}
 	}
 
 	// If we want a single value, return the first result.
 	if ( $single ) {
-		$first_meta = reset( $meta );
-		return is_array( $first_meta ) && isset( $first_meta['meta_value'] )
-			? maybe_unserialize( $first_meta['meta_value'] )
-			: '';
+		return isset( $raw_values[0] ) ? maybe_unserialize( $raw_values[0] ) : '';
 	}
 
 	// Return array of all values.
 	$values = [];
-	foreach ( $meta as $meta_row ) {
-		if ( is_array( $meta_row ) && isset( $meta_row['meta_value'] ) ) {
-			$values[] = maybe_unserialize( $meta_row['meta_value'] );
+	foreach ( $raw_values as $raw_value ) {
+		if ( isset( $raw_value ) ) {
+			$values[] = maybe_unserialize( $raw_value );
 		}
 	}
 
@@ -388,6 +578,13 @@ function sd_get_post_field( $post_id, $field = 'post_title' ) {
 		return get_post_field( $field, $post_id );
 	}
 
+	$version = sd_read_cache_version( $post_id );
+	$cache   = sd_read_cache_get( $post_id, $version );
+
+	if ( isset( $cache['fields'] ) && array_key_exists( $field, $cache['fields'] ) ) {
+		return $cache['fields'][ $field ];
+	}
+
 	// Otherwise query the posts table directly.
 	$row = sd_query()
 		->select( $field )
@@ -395,19 +592,17 @@ function sd_get_post_field( $post_id, $field = 'post_title' ) {
 		->where( 'ID', '=', $post_id )
 		->get( ARRAY_A );
 
-	if ( ! $row || ! is_array( $row ) ) {
-		return '';
+	// Return the first row's value for the specified field, or an empty string if not found.
+	$row   = is_array( $row ) ? reset( $row ) : false;
+	$value = is_array( $row ) && isset( $row[ $field ] ) ? $row[ $field ] : '';
+
+	// Large values (long post content) stay out of the cache so each save stays small.
+	if ( strlen( (string) $value ) <= SUREDASHBOARD_READ_CACHE_MAX_BYTES ) {
+		$cache['fields'][ $field ] = $value;
+		sd_read_cache_set( $post_id, $cache, $version );
 	}
 
-	// Return the first row's value for the specified field.
-	$row = reset( $row );
-
-	// If the field is not found, return an empty string.
-	if ( ! isset( $row[ $field ] ) ) {
-		return '';
-	}
-
-	return $row[ $field ];
+	return $value;
 }
 
 /**
@@ -442,6 +637,13 @@ function sd_get_post_categories( $post_id, $taxonomy ) {
 		return [];
 	}
 
+	$version = sd_read_cache_version( $post_id );
+	$cache   = sd_read_cache_get( $post_id, $version );
+
+	if ( isset( $cache['terms'][ $taxonomy ] ) ) {
+		return $cache['terms'][ $taxonomy ];
+	}
+
 	$terms = sd_query()->select( 't.term_id' )->from( 'terms AS t' )->join( 'term_taxonomy AS tt', 't.term_id', '=', 'tt.term_id' )->join( 'term_relationships AS tr', 'tr.term_taxonomy_id', '=', 'tt.term_taxonomy_id' )->where( 'tr.object_id', $post_id )->where( 'tt.taxonomy', $taxonomy )->get( ARRAY_A );
 
 	$terms = is_array( $terms ) ? $terms : [];
@@ -453,7 +655,12 @@ function sd_get_post_categories( $post_id, $taxonomy ) {
 	);
 
 	$terms = array_values( $terms );
-	return array_map( 'absint', $terms );
+
+	// Term relationship hooks give the post a new version when its terms change.
+	$cache['terms'][ $taxonomy ] = $terms;
+	sd_read_cache_set( $post_id, $cache, $version );
+
+	return $terms;
 }
 
 /**
@@ -477,7 +684,23 @@ function sd_get_feed_space_by_post( $post_id ) {
 
 	$posts = [];
 
+	// Forum-to-space answers depend on the spaces, not on this post, so they use the shared
+	// 'spaces' version, which changes whenever a space or any feed_group_id meta changes.
+	$use_cache      = Helper::bypass_wp_interfere();
+	$spaces_version = $use_cache ? sd_read_cache_version( 'spaces' ) : '';
+
 	foreach ( $forums_assigned as $forum_id ) {
+		$cache_key = 'forum:' . absint( $forum_id );
+
+		if ( $use_cache ) {
+			$cached = sd_read_cache_get( $cache_key, $spaces_version );
+			if ( isset( $cached['spaces'] ) ) {
+				$posts = array_merge( $posts, $cached['spaces'] );
+				continue;
+			}
+		}
+
+		$space_ids    = [];
 		$forum_spaces = sd_get_posts(
 			[
 				'post_type'  => [ SUREDASHBOARD_POST_TYPE ],
@@ -497,9 +720,15 @@ function sd_get_feed_space_by_post( $post_id ) {
 				if ( empty( $post['ID'] ) ) {
 					continue;
 				}
-				$posts[] = absint( $post['ID'] );
+				$space_ids[] = absint( $post['ID'] );
 			}
 		}
+
+		if ( $use_cache ) {
+			sd_read_cache_set( $cache_key, [ 'spaces' => $space_ids ], $spaces_version );
+		}
+
+		$posts = array_merge( $posts, $space_ids );
 	}
 
 	return $posts;

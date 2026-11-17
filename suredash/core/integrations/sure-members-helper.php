@@ -142,7 +142,11 @@ class SureMembers_Helper {
 	public function get_item_action( $item_id, $space_id = 0 ): array {
 		if ( $this->get_item_state( $item_id, $space_id ) !== 'hidden' ) {
 			// The viewer has access — but a member's item (lesson, event, resource) may still be
-			// dripping for them; surface it as a lock action, same as spaces.
+			// dripping for them; surface it as a lock action, same as spaces. Exit before the
+			// group lookup when drip cannot apply (admin, or SureMembers Pro not active).
+			if ( ! $this->can_drip() ) {
+				return [];
+			}
 			return $this->drip_action( $this->groups_for_item( absint( $item_id ), $space_id ), absint( $item_id ) );
 		}
 
@@ -430,7 +434,7 @@ class SureMembers_Helper {
 	 */
 	private function drip_action( array $groups, $post_id ): array {
 		$post_id = absint( $post_id );
-		if ( $post_id <= 0 || empty( $groups ) || $this->is_admin() || ! is_callable( [ '\SureMembers\Inc\Access_Groups', 'check_is_post_is_dripping' ] ) ) {
+		if ( $post_id <= 0 || empty( $groups ) || ! $this->can_drip() ) {
 			return [];
 		}
 
@@ -448,6 +452,17 @@ class SureMembers_Helper {
 			'drip'   => true,
 			'time'   => (string) ( $drip['time'] ?? '' ),
 		];
+	}
+
+	/**
+	 * Whether drip can apply to the current viewer: not an admin, and SureMembers Pro
+	 * (which provides drip) is active.
+	 *
+	 * @return bool
+	 * @since 1.13.2
+	 */
+	private function can_drip(): bool {
+		return ! $this->is_admin() && is_callable( [ '\SureMembers\Inc\Access_Groups', 'check_is_post_is_dripping' ] );
 	}
 
 	// === Space-type registry ===

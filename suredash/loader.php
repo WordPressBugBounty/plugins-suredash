@@ -97,6 +97,18 @@ class Portals_Loader {
 
 		add_action( 'suredash_init', [ $this, 'create_custom_user_role' ] );
 
+		// Give a post a new read-cache version whenever the post, its meta or its terms change.
+		add_action( 'clean_post_cache', 'sd_read_cache_bump_on_post_change', 10, 2 );
+		add_action( 'save_post', 'sd_read_cache_bump_on_post_change', 10, 2 );
+		add_action( 'delete_post', 'sd_read_cache_bump_on_post_change', 10, 2 );
+		add_action( 'added_post_meta', 'sd_read_cache_bump_on_meta_change', 10, 3 );
+		add_action( 'updated_post_meta', 'sd_read_cache_bump_on_meta_change', 10, 3 );
+		add_action( 'deleted_post_meta', 'sd_read_cache_bump_on_meta_change', 10, 3 );
+		add_action( 'delete_post_meta', 'sd_read_cache_bump_on_meta_delete_all', 10, 3 );
+		add_action( 'added_term_relationship', 'sd_read_cache_bump' );
+		add_action( 'deleted_term_relationships', 'sd_read_cache_bump' );
+		add_action( 'set_object_terms', 'sd_read_cache_bump' );
+
 		add_filter( 'plugin_row_meta', [ $this, 'add_meta_links' ], 10, 2 );
 	}
 
@@ -330,6 +342,8 @@ class Portals_Loader {
 
 		define( 'SUREDASHBOARD_SETTINGS', 'portal_settings' );
 		define( 'SUREDASHBOARD_CAPABILITY', 'manage_portal_dashboard' );
+		define( 'SUREDASHBOARD_READ_CACHE_GROUP', 'suredash_reads' );
+		define( 'SUREDASHBOARD_READ_CACHE_MAX_BYTES', 10 * KB_IN_BYTES );
 
 		! defined( 'SUREDASHBOARD_DEVELOPMENT_MODE' ) && define( 'SUREDASHBOARD_DEVELOPMENT_MODE', false );
 

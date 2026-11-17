@@ -429,6 +429,7 @@ class Menu {
 					'learn_dismissed'               => \SureDashboard\Inc\Modules\Learn\Learn::is_learn_dismissed(),
 					'learn_has_new_steps'           => \SureDashboard\Inc\Modules\Learn\Learn::is_learn_dismissed() && \SureDashboard\Inc\Modules\Learn\Learn::get_instance()->has_incomplete_free_steps(),
 					'announcement'                  => \SureDashboard\Inc\Modules\Announcements\Announcements::get_for_dashboard(),
+					'promotion'                     => \SureDashboard\Inc\Modules\Announcements\Announcements::get_promotion_for_dashboard(),
 					'all_spaces_for_dropdown'       => $this->get_all_spaces_for_dropdown(),
 					'portal_page_targets'           => Helper::get_portal_page_targets(),
 					'color_palette_names'           => suredash_get_color_palette_names(),
