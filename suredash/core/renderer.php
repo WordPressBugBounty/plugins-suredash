@@ -565,18 +565,19 @@ class Renderer {
 	 * @return void
 	 */
 	public function redirect_to_login(): void {
-		if ( suredash_frontend() ) {
-			$is_public_portal = Helper::get_option( 'hidden_community' );
+		// Cheap checks first: only guests on a private community are redirected.
+		if ( is_user_logged_in() || ! Helper::get_option( 'hidden_community' ) ) {
+			return;
+		}
 
-			// Don't redirect if we're already on the login or register page to prevent redirect loops.
-			if ( ! is_user_logged_in() && $is_public_portal && ! suredash_is_auth_page() ) {
-				$current_url    = ( is_ssl() ? 'https://' : 'http://' ) . sanitize_text_field( $_SERVER['HTTP_HOST'] ?? '' ) . esc_url_raw( $_SERVER['REQUEST_URI'] ?? '' );
-				$login_page_url = suredash_get_login_page_url();
-				$redirect_url   = add_query_arg( 'redirect_to', urlencode( $current_url ), $login_page_url );
+		// Don't redirect if we're already on the login or register page to prevent redirect loops.
+		if ( ( suredash_frontend() || suredash_query_has_portal_content() ) && ! suredash_is_auth_page() ) {
+			$current_url    = ( is_ssl() ? 'https://' : 'http://' ) . sanitize_text_field( $_SERVER['HTTP_HOST'] ?? '' ) . esc_url_raw( $_SERVER['REQUEST_URI'] ?? '' );
+			$login_page_url = suredash_get_login_page_url();
+			$redirect_url   = add_query_arg( 'redirect_to', urlencode( $current_url ), $login_page_url );
 
-				wp_safe_redirect( $redirect_url );
-				exit;
-			}
+			wp_safe_redirect( $redirect_url );
+			exit;
 		}
 	}
 

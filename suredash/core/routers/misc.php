@@ -404,7 +404,7 @@ class Misc {
 
 							$post_link   = get_permalink( $pinned_post_id );
 							$author_id   = get_post_field( 'post_author', $pinned_post_id );
-							$author_name = suredash_get_user_display_name( (int) $author_id );
+							$author_name = suredash_escape_user_text( suredash_get_user_display_name( (int) $author_id ) );
 							$post_date   = suredash_get_relative_time( $pinned_post_id, false, $queried_page === 'feeds' );
 							$description = sprintf(
 								/* translators: %1$s: author name, %2$s: post date */
@@ -452,7 +452,7 @@ class Misc {
 
 					// Build description: author name and relative date.
 					$author_id   = get_post_field( 'post_author', $post_id );
-					$author_name = suredash_get_user_display_name( (int) $author_id );
+					$author_name = suredash_escape_user_text( suredash_get_user_display_name( (int) $author_id ) );
 					$post_date   = suredash_get_relative_time( $post_id, false, $queried_page === 'feeds' );
 					$description = sprintf(
 						/* translators: %1$s: author name, %2$s: post date */
@@ -1224,7 +1224,7 @@ class Misc {
 		$comment_id = \wp_new_comment( // Prepare comment data.
 			[
 				'comment_post_ID'      => absint( $_POST['comment_post_ID'] ),
-				'comment_author'       => suredash_get_user_display_name(),
+				'comment_author'       => suredash_escape_user_text( suredash_get_user_display_name() ),
 				'comment_author_email' => wp_get_current_user()->user_email,
 				'comment_content'      => suredash_escape_shortcodes( $filtered_comment ),
 				'comment_type'         => '',

@@ -30,6 +30,13 @@ class Routes {
 	use Get_Instance;
 
 	/**
+	 * SureDash post types whose core REST, search and comment responses follow SureDash access rules.
+	 *
+	 * @since 1.13.3
+	 */
+	private const SUREDASH_POST_TYPES = [ SUREDASHBOARD_POST_TYPE, SUREDASHBOARD_FEED_POST_TYPE, SUREDASHBOARD_SUB_CONTENT_POST_TYPE ];
+
+	/**
 	 * Constructor
 	 *
 	 * @since 1.0.0
@@ -49,7 +56,7 @@ class Routes {
 		// Filter restricted content from frontend REST search results.
 		add_filter( 'rest_post_dispatch', [ $this, 'filter_search_results' ], 10, 3 );
 
-		// Apply private community and post protection to the core community-post REST routes.
+		// Apply private community and post protection to the core portal, community-post and community-content REST routes.
 		// Priority 9 runs before core's `_fields` trimming, so every item still carries its ID.
 		add_filter( 'rest_post_dispatch', [ $this, 'filter_community_post_results' ], 9, 3 );
 		add_filter( 'rest_post_dispatch', [ $this, 'filter_community_comment_results' ], 9, 3 );
@@ -633,9 +640,8 @@ class Routes {
 	 * @since 1.8.1
 	 */
 	public function filter_search_results( $result, $server, $request ) {
-		// Only filter the core search endpoint.
-		$route = $request->get_route();
-		if ( strpos( $route, '/wp/v2/search' ) === false ) {
+		// Only filter post results of the core search endpoint; term and post-format IDs can match post IDs. Case-insensitive, as core matches REST routes case-insensitively.
+		if ( stripos( $request->get_route(), '/wp/v2/search' ) !== 0 || $result->is_error() || $request['type'] !== 'post' ) {
 			return $result;
 		}
 
@@ -644,31 +650,13 @@ class Routes {
 			return $result;
 		}
 
-		$suredash_types = [
-			SUREDASHBOARD_POST_TYPE,
-			SUREDASHBOARD_FEED_POST_TYPE,
-			SUREDASHBOARD_SUB_CONTENT_POST_TYPE,
-		];
-
 		$data     = $result->get_data();
 		$filtered = [];
 
 		foreach ( $data as $item ) {
-			// Only filter SureDash post types; pass through everything else.
-			$subtype = $item['subtype'] ?? '';
-			if ( ! in_array( $subtype, $suredash_types, true ) ) {
-				$filtered[] = $item;
-				continue;
-			}
-
+			// `subtype` is missing when `_fields` leaves it out, so check every ID. is_post_hidden() passes non-SureDash posts through.
 			$post_id = absint( $item['id'] ?? 0 );
-			if ( ! $post_id ) {
-				$filtered[] = $item;
-				continue;
-			}
-
-			// Skip protected posts (SureMembers, visibility_scope, etc.).
-			if ( function_exists( 'suredash_is_post_protected' ) && suredash_is_post_protected( $post_id ) ) {
+			if ( $post_id && $this->is_post_hidden( $post_id ) ) {
 				continue;
 			}
 
@@ -684,7 +672,7 @@ class Routes {
 	}
 
 	/**
-	 * Apply the private community and post protection rules to the core /wp/v2/community-post routes.
+	 * Apply the private community and post protection rules to the core /wp/v2/portal, /wp/v2/community-post and /wp/v2/community-content routes.
 	 *
 	 * @param \WP_REST_Response $result  Response object.
 	 * @param \WP_REST_Server   $server  Server instance.
@@ -693,8 +681,14 @@ class Routes {
 	 * @since 1.12.3
 	 */
 	public function filter_community_post_results( $result, $server, $request ) {
+		if ( ! in_array( $request->get_method(), [ 'GET', 'HEAD' ], true ) || $result->is_error() ) {
+			return $result;
+		}
+
+		$routes = array_filter( array_map( 'rest_get_route_for_post_type_items', self::SUREDASH_POST_TYPES ) );
+
 		// Case-insensitive, as core matches REST routes case-insensitively.
-		if ( stripos( $request->get_route(), '/wp/v2/' . SUREDASHBOARD_FEED_POST_TYPE ) !== 0 || $request->get_method() !== 'GET' || $result->is_error() || suredash_is_user_manager() ) {
+		if ( ! $routes || ! preg_match( '#^(' . implode( '|', array_map( 'preg_quote', $routes ) ) . ')(/|$)#i', $request->get_route() ) || suredash_is_user_manager() ) {
 			return $result;
 		}
 
@@ -706,9 +700,10 @@ class Routes {
 
 		$data = $result->get_data();
 
-		// Single item.
-		if ( isset( $data['id'] ) ) {
-			if ( suredash_is_post_protected( absint( $data['id'] ) ) ) {
+		// Single item. Check the post core served: core loads $request['id'], where a query or JSON `id` outranks the URL one. A HEAD response has no body.
+		if ( isset( $request->get_url_params()['id'] ) ) {
+			$item_id = absint( $data['id'] ?? $request['id'] );
+			if ( ! $item_id || $this->is_post_hidden( $item_id ) ) {
 				return $forbidden;
 			}
 
@@ -720,8 +715,8 @@ class Routes {
 			$filtered = array_values(
 				array_filter(
 					$data,
-					static function ( $item ) {
-						return ! suredash_is_post_protected( absint( $item['id'] ?? 0 ) );
+					function ( $item ) {
+						return ! $this->is_post_hidden( absint( $item['id'] ?? 0 ) );
 					}
 				)
 			);
@@ -744,7 +739,7 @@ class Routes {
 	 */
 	public function hide_unreadable_comment( $response, $comment, $request ) {
 		// Reads only. A write response must reflect the write, not turn into an error after it happened.
-		if ( $request->get_method() !== 'GET' || suredash_is_user_manager() || ! $this->is_comment_post_hidden( absint( $comment->comment_post_ID ) ) ) {
+		if ( $request->get_method() !== 'GET' || suredash_is_user_manager() || ! $this->is_post_hidden( absint( $comment->comment_post_ID ) ) ) {
 			return $response;
 		}
 
@@ -785,22 +780,66 @@ class Routes {
 	}
 
 	/**
-	 * Whether comments on this post must be hidden from the current viewer. Cached per post for the request.
+	 * Whether this SureDash post, and its comments, must be hidden from the current viewer. Cached per post for the request.
 	 *
 	 * @param int $post_id Post ID.
 	 * @return bool
 	 * @since 1.12.3
 	 */
-	private function is_comment_post_hidden( $post_id ) {
+	private function is_post_hidden( $post_id ) {
 		static $hidden = [];
 
 		$key = get_current_user_id() . ':' . $post_id;
 		if ( ! isset( $hidden[ $key ] ) ) {
-			$suredash_types = [ SUREDASHBOARD_POST_TYPE, SUREDASHBOARD_FEED_POST_TYPE, SUREDASHBOARD_SUB_CONTENT_POST_TYPE ];
-			$hidden[ $key ] = in_array( get_post_type( $post_id ), $suredash_types, true )
-				&& ( ! suredash_community_accessible() || suredash_is_post_protected( $post_id ) || ! suredash_can_read_post( $post_id ) );
+			$post_type      = get_post_type( $post_id );
+			$hidden[ $key ] = in_array( $post_type, self::SUREDASH_POST_TYPES, true )
+				&& ( ! suredash_community_accessible() || suredash_is_post_protected( $post_id )
+					|| ( ! suredash_can_read_post( $post_id ) && ! current_user_can( 'edit_post', $post_id ) )
+					|| ( $post_type !== SUREDASHBOARD_POST_TYPE && ! empty( suredash_sm_item_action( $post_id ) ) )
+					|| $this->is_parent_space_hidden( $post_id, $post_type ) );
 		}
 
 		return $hidden[ $key ];
+	}
+
+	/**
+	 * Whether the space a feed post belongs to, or the course or space a lesson, resource or event belongs to,
+	 * is hidden from the current viewer. A lesson is checked against both its course and its space.
+	 * An unreadable (draft, private or password protected) parent always hides the item; otherwise a
+	 * SureMembers per-item exception ('show') keeps the item open, as on the frontend.
+	 *
+	 * @param int    $post_id   Post ID.
+	 * @param string $post_type Post type.
+	 * @return bool
+	 * @since 1.13.3
+	 */
+	private function is_parent_space_hidden( $post_id, $post_type ) {
+		if ( $post_type === SUREDASHBOARD_FEED_POST_TYPE ) {
+			$space_ids = [ sd_get_space_id_by_post( $post_id ) ];
+		} elseif ( $post_type === SUREDASHBOARD_SUB_CONTENT_POST_TYPE ) {
+			$space_ids = [ sd_get_post_meta( $post_id, 'belong_to_course', true ), sd_get_post_meta( $post_id, 'space_id', true ) ];
+		} else {
+			return false;
+		}
+
+		$item_shown = null;
+		foreach ( array_unique( array_filter( array_map( 'absint', $space_ids ) ) ) as $space_id ) {
+			if ( get_post_type( $space_id ) !== SUREDASHBOARD_POST_TYPE ) {
+				continue;
+			}
+
+			if ( ! suredash_can_read_post( $space_id ) ) {
+				return true;
+			}
+
+			if ( $this->is_post_hidden( $space_id ) ) {
+				$item_shown = $item_shown ?? suredash_sm_item_state( $post_id ) === 'show';
+				if ( ! $item_shown ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 }

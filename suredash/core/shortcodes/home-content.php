@@ -783,7 +783,7 @@ class HomeContent {
 
 							// Build description: excerpt if available, or author name and date.
 							$author_id   = get_post_field( 'post_author', $post_id );
-							$author_name = suredash_get_user_display_name( (int) $author_id );
+							$author_name = suredash_escape_user_text( suredash_get_user_display_name( (int) $author_id ) );
 							$post_date   = suredash_get_relative_time( $post_id, false, true );
 							$description = sprintf(
 								/* translators: %1$s: author name, %2$s: post date */
@@ -1265,9 +1265,10 @@ class HomeContent {
 
 		$user = get_userdata( $user_id );
 
-		$first_name   = sd_get_user_meta( $user_id, 'first_name', true );
-		$last_name    = sd_get_user_meta( $user_id, 'last_name', true );
-		$display_name = suredash_get_user_display_name( $user_id );
+		// Names can be saved with brackets on wp-admin/profile.php, and this view runs through do_shortcode().
+		$first_name   = suredash_escape_user_text( sd_get_user_meta( $user_id, 'first_name', true ) );
+		$last_name    = suredash_escape_user_text( sd_get_user_meta( $user_id, 'last_name', true ) );
+		$display_name = suredash_escape_user_text( suredash_get_user_display_name( $user_id ) );
 		$description  = ! empty( $user->description ) ? $user->description : '';
 
 		$website     = ! empty( $user->user_url ) ? $user->user_url : '';
@@ -1314,7 +1315,7 @@ class HomeContent {
 											$user_headline = sd_get_user_meta( $user_id, 'headline', true );
 										if ( ! empty( $user_headline ) ) {
 											?>
-												<span class="sd-font-14" title="<?php echo esc_attr( strval( $user_headline ) ); ?>"><?php echo esc_html( suredash_truncate_headline( strval( $user_headline ), 60 ) ); ?></span><span class="sd-hide-mobile">|</span>
+												<span class="sd-font-14" title="<?php echo esc_attr( suredash_escape_user_text( $user_headline ) ); ?>"><?php echo esc_html( suredash_escape_user_text( suredash_truncate_headline( strval( $user_headline ), 60 ) ) ); ?></span><span class="sd-hide-mobile">|</span>
 												<?php
 										}
 

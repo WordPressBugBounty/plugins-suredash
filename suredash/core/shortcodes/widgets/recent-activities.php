@@ -145,7 +145,7 @@ class Recent_Activities {
 			<div class="portal-widget-activity-content">
 				<div class="portal-widget-activity">
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( (int) $comment->user_id ) ); ?>">
-						<?php echo esc_html( $comment->comment_author ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $comment->comment_author ) ); ?>
 					</a>
 					<?php echo esc_html__( ' commented on: ', 'suredash' ); ?>
 					<?php $comment_permalink = get_permalink( (int) $comment->comment_post_ID ); ?>
@@ -305,7 +305,7 @@ class Recent_Activities {
 				<div class="portal-widget-activity">
 					<?php $user_id = absint( $post->post_author ); ?>
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( $user_id ) ); ?>">
-						<?php echo esc_html( get_the_author_meta( 'display_name', $user_id ) ); ?>
+						<?php echo esc_html( suredash_escape_user_text( get_the_author_meta( 'display_name', $user_id ) ) ); ?>
 					</a>
 					<?php echo esc_html__( ' posted: ', 'suredash' ); ?>
 					<?php $post_permalink = get_permalink( $post->ID ); ?>
@@ -387,7 +387,7 @@ class Recent_Activities {
 			<div class="portal-widget-activity-content">
 				<div class="portal-widget-activity">
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( (int) $comment->user_id ) ); ?>">
-						<?php echo esc_html( $comment->comment_author ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $comment->comment_author ) ); ?>
 					</a>
 					<?php echo esc_html__( ' commented on: ', 'suredash' ); ?>
 					<?php $comment_permalink = get_permalink( (int) $comment->comment_post_ID ); ?>
@@ -508,7 +508,7 @@ class Recent_Activities {
 				<div class="portal-widget-activity">
 					<?php $user_id = absint( $resource->post_author ); ?>
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( $user_id ) ); ?>">
-						<?php echo esc_html( get_the_author_meta( 'display_name', $user_id ) ); ?>
+						<?php echo esc_html( suredash_escape_user_text( get_the_author_meta( 'display_name', $user_id ) ) ); ?>
 					</a>
 					<?php echo esc_html__( ' posted: ', 'suredash' ); ?>
 					<?php $resource_permalink = get_permalink( $resource->ID ); ?>
@@ -574,7 +574,7 @@ class Recent_Activities {
 			<div class="portal-widget-activity-content">
 				<div class="portal-widget-activity">
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( (int) $comment->user_id ) ); ?>">
-						<?php echo esc_html( $comment->comment_author ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $comment->comment_author ) ); ?>
 					</a>
 					<?php echo esc_html__( ' commented on: ', 'suredash' ); ?>
 					<?php $comment_permalink = get_permalink( (int) $comment->comment_post_ID ); ?>
@@ -640,7 +640,7 @@ class Recent_Activities {
 			<div class="portal-widget-activity-content">
 				<div class="portal-widget-activity">
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( (int) $comment->user_id ) ); ?>">
-						<?php echo esc_html( $comment->comment_author ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $comment->comment_author ) ); ?>
 					</a>
 					<?php echo esc_html__( ' commented on: ', 'suredash' ); ?>
 					<?php $comment_permalink = get_permalink( (int) $comment->comment_post_ID ); ?>
@@ -713,7 +713,7 @@ class Recent_Activities {
 			<div class="portal-widget-activity-content">
 				<div class="portal-widget-activity">
 					<a class="portal-widget-activity-author" href="<?php echo esc_url( suredash_get_user_view_link( (int) $comment->user_id ) ); ?>">
-						<?php echo esc_html( $comment->comment_author ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $comment->comment_author ) ); ?>
 					</a>
 					<?php echo esc_html__( ' commented on: ', 'suredash' ); ?>
 					<?php $comment_permalink = get_permalink( (int) $comment->comment_post_ID ); ?>

@@ -77,7 +77,7 @@ if ( $endpoint ) {
 	</a>
 	<?php
 } else {
-	$title_placeholder = Labels::get_label( 'welcome_text' ) . ' ' . suredash_get_user_display_name();
+	$title_placeholder = Labels::get_label( 'welcome_text' ) . ' ' . suredash_escape_user_text( suredash_get_user_display_name() );
 	$atts              = apply_filters(
 		'suredash_title_block_set',
 		[
@@ -95,11 +95,8 @@ if ( $endpoint ) {
 			echo do_shortcode( apply_filters( 'suredash_aside_navigation_space_icon_' . $space_id, Helper::get_library_icon( $atts['emoji'], false, 'md' ), $space_id ) );
 		}
 
-		if ( ! empty( $atts['title'] ) ) {
-			echo wp_kses_post( $atts['title'] );
-		} else {
-			echo wp_kses_post( $title_placeholder );
-		}
+		// Titles are plain text. esc_html() keeps the &#091; that makes a member's name inert; wp_kses_post() decodes it on newer WordPress.
+		echo esc_html( wp_strip_all_tags( ! empty( $atts['title'] ) ? $atts['title'] : $title_placeholder ) );
 
 		do_action( 'suredash_after_title_block', $space_id );
 		?>

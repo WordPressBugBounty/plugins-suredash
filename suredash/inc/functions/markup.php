@@ -104,7 +104,7 @@ function suredash_likes_list_markup( $post_id ): void {
 			foreach ( $likes_count as $like_user_id ) {
 				if ( $like_user_id ) {
 					$user_view         = suredash_get_user_view_link( $like_user_id );
-					$user_display_name = suredash_get_user_display_name( $like_user_id );
+					$user_display_name = suredash_escape_user_text( suredash_get_user_display_name( $like_user_id ) );
 					?>
 					<a href="<?php echo esc_url( $user_view ); ?>" target="_blank" class="portal-likes-list-item sd-text-color">
 						<?php echo wp_kses_post( (string) suredash_get_user_avatar( $like_user_id ) ); ?>
@@ -155,7 +155,7 @@ function suredash_visibility_scope_list_markup( $post_id ): void {
 						?>
 						<a href="<?php echo esc_url( $user_view ); ?>" target="_blank" class="portal-visibility-scope-item sd-text-color">
 							<?php echo wp_kses_post( (string) suredash_get_user_avatar( $user_id ) ); ?>
-							<span class="scope-user-name"><?php echo esc_html( $user->display_name ); ?></span>
+							<span class="scope-user-name"><?php echo esc_html( suredash_escape_user_text( $user->display_name ) ); ?></span>
 							<span class="scope-item-type sd-text-gray-500"><?php echo esc_html__( 'Member', 'suredash' ); ?></span>
 						</a>
 						<?php
@@ -362,7 +362,9 @@ function suredash_get_user_avatar( $user_id, $echo = true, $size = 40, $add_data
 	// Generate initials data for data attributes (always needed for JS fallback).
 	$initials_arr  = suredash_get_user_initials( $user_id, $space_id );
 	$initial_count = strlen( $initials_arr['initials'] );
-	$user_name     = suredash_get_user_display_name( $user_id );
+
+	// The avatar is printed through do_shortcode(), so the name in alt/data attributes must stay inert.
+	$user_name = suredash_escape_user_text( suredash_get_user_display_name( $user_id ) );
 
 	if ( ! empty( $profile_photo ) ) {
 		$user_display_name = sd_get_user_meta( absint( $user_id ), 'display_name', true );
@@ -370,6 +372,8 @@ function suredash_get_user_avatar( $user_id, $echo = true, $size = 40, $add_data
 
 		// Lazy: visible avatars still load at once, the rest near the screen.
 		$markup = wp_kses_post( apply_filters( 'suredash_user_avatar_markup', '<img class="portal-user-avatar ' . esc_attr( $size_class ) . '" src="' . esc_url( $profile_photo ) . '" alt="' . esc_attr( $alt_text ) . '" loading="lazy" />', $user_id ) );
+		// Escape the alt name after wp_kses_post(): kses decodes entities inside attributes, which would undo it.
+		$markup = suredash_escape_user_text( $markup );
 	} else {
 		// No profile photo. Render the initials avatar as the base layer and
 		// overlay a Gravatar <img> on top using `?d=404`: when the user has
@@ -378,7 +382,7 @@ function suredash_get_user_avatar( $user_id, $echo = true, $size = 40, $add_data
 		// removes itself, and the initials beneath show through. This avoids
 		// any server-side HTTP probe so the avatar pipeline stays O(1) per
 		// user even on pages listing thousands of members.
-		$alt_text = $user ? suredash_get_user_display_name( $user_id ) . ' avatar' : 'User avatar';
+		$alt_text = $user ? $user_name . ' avatar' : 'User avatar';
 
 		// Determine font size class based on avatar size.
 		$font_class = $initial_count === 3 ? 'sd-font-14' : 'sd-font-16'; // Default for medium sizes.

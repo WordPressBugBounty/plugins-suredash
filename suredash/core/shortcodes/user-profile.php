@@ -111,7 +111,7 @@ class User_Profile {
 					<?php if ( ! isset( $atts['onlyavatar'] ) || ( isset( $atts['onlyavatar'] ) && ! $atts['onlyavatar'] ) ) { ?>
 						<div class="portal-user-settings">
 							<div class="portal-user-details">
-								<span class="portal-user-name"><?php echo esc_html( suredash_get_user_display_name( $current_user->ID ) ); ?></span>
+								<span class="portal-user-name"><?php echo esc_html( suredash_escape_user_text( suredash_get_user_display_name( $current_user->ID ) ) ); ?></span>
 								<span class="portal-user-email"><?php echo esc_html( $current_user->user_email ); ?></span>
 							</div>
 						</div>

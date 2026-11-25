@@ -1831,7 +1831,7 @@ class Helper {
 										? ' role="button" tabindex="0" aria-describedby="portal-likes-count-hint"'
 										: '';
 									?>
-									<span class="tooltip-trigger portal-likes-count sd-pointer" data-tooltip-description="<?php echo esc_attr( (string) $tooltip_content ); ?>" data-count="<?php echo esc_attr( $post_likes ); ?>"<?php echo $likes_a11y_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static attribute string ?>>
+									<span class="tooltip-trigger portal-likes-count sd-pointer" data-tooltip-description="<?php echo esc_attr( suredash_escape_user_text( $tooltip_content ) ); ?>" data-count="<?php echo esc_attr( $post_likes ); ?>"<?php echo $likes_a11y_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static attribute string ?>>
 										<span class="counter"><?php echo esc_html( $likes_count ); ?></span>
 									</span>
 									<?php

@@ -4,7 +4,7 @@ Tags: community, membership, courses, user dashboard, discussion forum
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.13.2
+Stable tag: 1.13.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -161,6 +161,9 @@ We take plugin security seriously. Report vulnerabilities through our [Bug Bount
 * [Try Live Demo](https://zipwp.org/plugins/suredash/)
 
 == Changelog ==
+= 2026-11-25 - version 1.13.3 =
+* Fix: This update addressed security bugs. Props to Patchstack for reporting them responsibly to our team. Please make sure you are using the latest version on your website.
+
 = 2026-11-17 - version 1.13.2 =
 * Improvement: Added object cache support for faster portals. SureDash now caches post data such as post meta, post fields and forum details through the standard WordPress object cache, so feeds and spaces run fewer database queries. It works with Redis and any other persistent object cache that WordPress supports.
 

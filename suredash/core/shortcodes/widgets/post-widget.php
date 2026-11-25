@@ -105,7 +105,7 @@ class Post_Widget {
 								</span>
 								<div class="portal-widget-post-meta">
 									<span class="portal-widget-post-author">
-										<?php echo esc_html( get_the_author_meta( 'display_name', (int) $post->post_author ) ); ?>
+										<?php echo esc_html( suredash_escape_user_text( get_the_author_meta( 'display_name', (int) $post->post_author ) ) ); ?>
 									</span>
 									<span class="portal-widget-separator">•</span>
 									<span class="portal-widget-post-date">

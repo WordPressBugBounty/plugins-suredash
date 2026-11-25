@@ -113,6 +113,20 @@ function suredash_escape_shortcodes( $content, $user_id = null ) {
 }
 
 /**
+ * Make shortcode syntax in a user name or profile field (display name, comment author, headline) inert before it is printed.
+ * Escapes for every user, managers included: a name never needs a shortcode, and the viewer may be an admin.
+ * Done at render time so names saved before the fix, or outside SureDash (wp-admin/profile.php), are covered too.
+ *
+ * @param mixed $text User-controlled text.
+ * @return string
+ *
+ * @since 1.13.3
+ */
+function suredash_escape_user_text( $text ) {
+	return suredash_escape_shortcodes( is_scalar( $text ) ? (string) $text : '', 0 );
+}
+
+/**
  * Whether the current user may read a post under WordPress rules: published or readable by them, and not password protected.
  * SureDash access rules (suredash_is_post_protected()) are checked separately.
  *
@@ -586,6 +600,53 @@ function suredash_cpt() {
 }
 
 /**
+ * SureDash post types that a private community hides from guests.
+ *
+ * @package SureDash
+ * @since 1.13.3
+ *
+ * @return array<int, string>
+ */
+function suredash_private_post_types() {
+	return [ SUREDASHBOARD_POST_TYPE, SUREDASHBOARD_FEED_POST_TYPE, SUREDASHBOARD_SUB_CONTENT_POST_TYPE ];
+}
+
+/**
+ * Check if a query asks for, or returned, SureDash posts.
+ *
+ * Covers the requests the conditional tags in suredash_cpt() miss. WordPress never
+ * sets `is_post_type_archive` when `post_type` is an array (`?post_type[]=community-post`),
+ * and search, feeds and author archives can return SureDash posts as well.
+ *
+ * @package SureDash
+ * @since 1.13.3
+ *
+ * @param \WP_Query|null $query Query to check. Defaults to the main query.
+ * @return bool
+ */
+function suredash_query_has_portal_content( $query = null ) {
+	$query = $query instanceof \WP_Query ? $query : ( $GLOBALS['wp_query'] ?? null );
+	if ( ! $query instanceof \WP_Query ) {
+		return false;
+	}
+
+	$portal_types = suredash_private_post_types();
+	$requested    = array_filter( (array) $query->get( 'post_type' ), 'is_string' );
+
+	if ( ! empty( array_intersect( $requested, $portal_types ) ) ) {
+		return true;
+	}
+
+	foreach ( (array) $query->posts as $post ) {
+		if ( $post instanceof \WP_Post && in_array( $post->post_type, $portal_types, true ) ) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+/**
  * Check if current page is a SureDash login or register page.
  *
  * @package SureDash
@@ -917,11 +978,11 @@ function suredash_get_shorthand_comment_time( $comment_id ) {
 }
 
 /**
- * Get the author name of a comment.
+ * Get the author name of a comment, for HTML output.
  *
  * @param string $author_name The author name.
  * @param int    $user_id The user ID.
- * @return string The author name.
+ * @return string The author name, with shortcode brackets escaped as HTML entities (see suredash_escape_user_text()).
  */
 function suredash_get_author_name( $author_name, $user_id = 0 ) {
 	// Check if $author_name is in mail format, if yes then get the user name.
@@ -936,7 +997,8 @@ function suredash_get_author_name( $author_name, $user_id = 0 ) {
 		$author_name   = ! empty( $author_name[0] ) ? $author_name[0] : $fallback_name;
 	}
 
-	return $author_name;
+	// Printed inside markup that runs through do_shortcode(), so the name must never run as a shortcode.
+	return suredash_escape_user_text( $author_name );
 }
 
 /**
@@ -1095,7 +1157,10 @@ function suredash_comments_list_callback( $comment, $args, $depth ) {
 
 									<?php
 									if ( $depth < 5 ) {
-										$reply_link = comment_reply_link(
+										// Core puts the author name in the reply link's aria-label and data-replyto,
+										// and this list runs through do_shortcode(), so the name's brackets must be inert.
+										add_filter( 'get_comment_author', 'suredash_escape_user_text' );
+										comment_reply_link(
 											array_merge(
 												$args,
 												[
@@ -1108,9 +1173,7 @@ function suredash_comments_list_callback( $comment, $args, $depth ) {
 											)
 										);
 
-										if ( $reply_link !== null ) {
-											echo wp_kses_post( $reply_link );
-										}
+										remove_filter( 'get_comment_author', 'suredash_escape_user_text' );
 									}
 
 									$user_list = suredash_get_thread_liked_users( $comment_id );
@@ -1118,7 +1181,7 @@ function suredash_comments_list_callback( $comment, $args, $depth ) {
 									$comment_likes = (string) $user_list['thread_likes'];
 									echo '<span
 									class="tooltip-trigger sd-comment-like-count sd-flex sd-p-0 sd-font-14 sd-transition-fast sd-color-custom sd-font-semibold sd-gap-4 sd-pointer"
-									data-tooltip-description="' . esc_attr( (string) $user_list['tooltip_content'] ) . '"
+									data-tooltip-description="' . esc_attr( suredash_escape_user_text( $user_list['tooltip_content'] ) ) . '"
 									data-count="' . esc_attr( $comment_likes ) . '"> <span class="counter">' . esc_html( $comment_likes ) . '</span>';
 									Helper::get_library_icon( 'Heart', true );
 									echo '</span>';
@@ -1142,7 +1205,7 @@ function suredash_comments_list_callback( $comment, $args, $depth ) {
 								// Skip if the child comment is not an object.
 							if ( is_object( $latest_child_comment ) ) {
 								// Get the name of the latest child commenter.
-								$latest_child_commenter_name = $latest_child_comment->comment_author;
+								$latest_child_commenter_name = suredash_escape_user_text( $latest_child_comment->comment_author );
 
 								echo '<span class="latest-replier-avatar">';
 								suredash_get_user_avatar( absint( $latest_child_comment->user_id ), true, 24 );
@@ -1899,7 +1962,7 @@ function suredash_get_notifier_caller( $caller ) {
 		return __( 'Unknown', 'suredash' );
 	}
 
-	$caller_name = suredash_get_user_display_name( $caller );
+	$caller_name = suredash_escape_user_text( suredash_get_user_display_name( $caller ) );
 	$user_view   = suredash_get_user_view_link( $caller );
 
 	return '<a href="' . esc_url( $user_view ) . '"><strong>' . esc_html( $caller_name ) . '</strong></a>';

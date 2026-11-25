@@ -72,7 +72,7 @@ $is_restricted_quick_view = function_exists( 'suredash_is_post_protected' ) && s
 												</a>
 												<a href="<?php echo esc_url( $permalink ); ?>" target="_blank" class="portal-thread-details">
 												<?php
-													$user_headline = sd_get_user_meta( $author_id, 'headline', true );
+													$user_headline = suredash_escape_user_text( sd_get_user_meta( $author_id, 'headline', true ) );
 												if ( ! empty( $user_headline ) ) {
 													?>
 															<span class="sd-font-12 sd-user-headline" title="<?php echo esc_attr( strval( $user_headline ) ); ?>"><?php echo esc_html( strval( $user_headline ) ); ?></span><span class="portal-reaction-separator sd-no-space"></span>

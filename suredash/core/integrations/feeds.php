@@ -623,7 +623,7 @@ class Feeds extends Base {
 								// re-check is needed here (matches grid view behavior).
 								$post_link   = get_permalink( $pinned_post_id );
 								$author_id   = get_post_field( 'post_author', $pinned_post_id );
-								$author_name = suredash_get_user_display_name( (int) $author_id );
+								$author_name = suredash_escape_user_text( suredash_get_user_display_name( (int) $author_id ) );
 								$post_date   = suredash_get_relative_time( $pinned_post_id, false, $is_feeds_page );
 								$description = sprintf(
 									/* translators: %1$s: author name, %2$s: post date */
@@ -676,7 +676,7 @@ class Feeds extends Base {
 						// re-check is needed here (matches grid view behavior).
 						$post_link   = get_permalink( $post_id );
 						$author_id   = get_post_field( 'post_author', $post_id );
-						$author_name = suredash_get_user_display_name( (int) $author_id );
+						$author_name = suredash_escape_user_text( suredash_get_user_display_name( (int) $author_id ) );
 						$post_date   = suredash_get_relative_time( $post_id, false, $is_feeds_page );
 						$description = sprintf(
 							/* translators: %1$s: author name, %2$s: post date */

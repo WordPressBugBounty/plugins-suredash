@@ -49,7 +49,7 @@ class User_Details {
 				</div>
 				<div class="portal-widget-user-info sd-flex sd-items-center sd-gap-12">
 					<div class="portal-widget-user-name">
-						<?php echo esc_html( $user->display_name ); ?>
+						<?php echo esc_html( suredash_escape_user_text( $user->display_name ) ); ?>
 					</div>
 					<?php
 					$user_roles_list = $user->roles;

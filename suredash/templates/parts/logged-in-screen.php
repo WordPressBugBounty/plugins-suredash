@@ -18,11 +18,12 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Current user's display name.
+ * Current user's display name. The login and register blocks run this screen
+ * through do_shortcode(), so the name's shortcode brackets are made inert.
  *
  * @var string $user_name
  */
-$user_name = $user_name ?? '';
+$user_name = suredash_escape_user_text( $user_name ?? '' );
 /**
  * Destination for the primary CTA.
  *

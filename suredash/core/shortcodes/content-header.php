@@ -43,7 +43,7 @@ class Content_Header {
 	public function render_content_header( $atts ) {
 		$defaults = [
 			'emoji' => '',
-			'title' => apply_filters( 'suredash_page_heading', Labels::get_label( 'welcome_text' ) . ' ' . suredash_get_user_display_name() ),
+			'title' => apply_filters( 'suredash_page_heading', Labels::get_label( 'welcome_text' ) . ' ' . suredash_escape_user_text( suredash_get_user_display_name() ) ),
 		];
 
 		$atts = apply_filters( 'suredash_content_header_attributes', shortcode_atts( $defaults, $atts ) );
@@ -106,7 +106,8 @@ class Content_Header {
 				?>
 				<h1 class="portal-item-title sd-font-lg sd-line-base sd-no-space">
 					<?php echo do_shortcode( $atts['emoji'] ); ?>
-					<?php echo wp_kses_post( $atts['title'] ); ?>
+					<?php // Titles are plain text. esc_html() keeps the &#091; that makes a member's name inert; wp_kses_post() decodes it on newer WordPress. ?>
+					<?php echo esc_html( wp_strip_all_tags( $atts['title'] ) ); ?>
 				</h1>
 			<?php } ?>
 			<?php if ( is_user_logged_in() ) { ?>
