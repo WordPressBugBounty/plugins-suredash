@@ -1,4 +1,7 @@
 *** SureDash Changelog ***
+= 2026-11-30 - version 1.13.4 =
+* Fix: This update addressed a security bug. Props to Patchstack for reporting it responsibly to our team. Please make sure you are using the latest version on your website.
+
 = 2026-11-25 - version 1.13.3 =
 * Fix: This update addressed security bugs. Props to Patchstack for reporting them responsibly to our team. Please make sure you are using the latest version on your website.
 

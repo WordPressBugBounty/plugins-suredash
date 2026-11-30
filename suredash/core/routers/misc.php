@@ -260,7 +260,6 @@ class Misc {
 
 		$base_id     = ! empty( $_POST['base_id'] ) ? absint( $_POST['base_id'] ) : 0;
 		$taxonomy    = ! empty( $_POST['taxonomy'] ) ? sanitize_key( wp_unslash( $_POST['taxonomy'] ) ) : SUREDASHBOARD_FEED_TAXONOMY;
-		$post_type   = ! empty( $_POST['post_type'] ) ? sanitize_key( wp_unslash( $_POST['post_type'] ) ) : SUREDASHBOARD_FEED_POST_TYPE;
 		$category_id = ! empty( $_POST['category'] ) ? absint( $_POST['category'] ) : 0;
 		$paged       = ! empty( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
 		$user_id     = ! empty( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
@@ -304,23 +303,26 @@ class Misc {
 		$prefilter_cap = (int) apply_filters( 'suredash_feeds_visibility_prefilter_cap', 1000 );
 		$prefilter_cap = max( $page_size, $prefilter_cap );
 
+		// Post types this request may list. Never taken from the request: the feed
+		// lists community posts, a profile uses the same filters as its first page.
+		$allowed_types = [ SUREDASHBOARD_FEED_POST_TYPE ];
+
 		if ( $user_id ) {
-			$result = Controller::get_user_query_data(
-				'Feeds',
-				apply_filters(
-					'suredashboard_user_queried_post_args',
-					[
-						'post_types'     => [ $post_type ],
-						'user_id'        => $user_id,
-						'posts_per_page' => $prefilter_cap,
-						'paged'          => 1,
-					]
-				)
+			$user_args     = (array) apply_filters(
+				'suredashboard_user_queried_post_args',
+				[
+					'post_types'     => apply_filters( 'suredashboard_user_posts_within', $allowed_types ),
+					'user_id'        => $user_id,
+					'posts_per_page' => $prefilter_cap,
+					'paged'          => 1,
+				]
 			);
+			$allowed_types = (array) ( $user_args['post_types'] ?? [] );
+			$result        = Controller::get_user_query_data( 'Feeds', $user_args );
 		} else {
 			$query_args = [
 				'category_id'    => $category_id,
-				'post_type'      => $post_type,
+				'post_type'      => SUREDASHBOARD_FEED_POST_TYPE,
 				'paged'          => 1,
 				'taxonomy'       => $taxonomy,
 				'posts_per_page' => $prefilter_cap,
@@ -347,9 +349,9 @@ class Misc {
 			$result = array_values(
 				array_filter(
 					$result,
-					static function ( $post ) {
+					static function ( $post ) use ( $allowed_types ) {
 						$post_id = absint( $post['ID'] ?? 0 );
-						if ( ! $post_id ) {
+						if ( ! $post_id || ! in_array( $post['post_type'] ?? '', $allowed_types, true ) ) {
 							return false;
 						}
 						// Keep SureMembers-locked items so they render as locked cards (dropped only
