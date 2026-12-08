@@ -419,6 +419,68 @@ function sd_get_post_meta( $post_id, $key = '', $single = false ) {
 }
 
 /**
+ * Load the meta of many posts with one query, so later sd_get_post_meta(),
+ * get_post_meta() and metadata_exists() calls for them read from memory.
+ *
+ * Use it before a loop that reads meta post by post.
+ *
+ * @param array<int|string> $post_ids Post IDs.
+ * @param array<string>     $keys     Keys the loop will read. Keys a post does not have are saved as empty,
+ *                                    so reading them runs no query either (only with "bypass WP interactions" on).
+ * @return void
+ * @since 1.13.5
+ */
+function sd_prime_post_meta( $post_ids, $keys = [] ): void {
+	$post_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $post_ids ) ) ) );
+	if ( empty( $post_ids ) ) {
+		return;
+	}
+
+	$bypass = Helper::bypass_wp_interfere();
+
+	// Read the versions before the SQL, as sd_get_post_meta() does, so a post that changes meanwhile is not cached stale.
+	$versions = [];
+	if ( $bypass ) {
+		foreach ( $post_ids as $post_id ) {
+			$versions[ $post_id ] = sd_read_cache_version( $post_id );
+		}
+	}
+
+	// One query for all posts. get_post_meta() and metadata_exists() read from this cache.
+	update_meta_cache( 'post', $post_ids );
+
+	if ( ! $bypass ) {
+		return;
+	}
+
+	// Cache only the keys asked for, and save only when one was missing: with Redis or Memcached each save is a network write.
+	foreach ( $post_ids as $post_id ) {
+		$all_meta = wp_cache_get( $post_id, 'post_meta' );
+		$all_meta = is_array( $all_meta ) ? $all_meta : [];
+		$cache    = sd_read_cache_get( $post_id, $versions[ $post_id ] );
+		$changed  = false;
+
+		foreach ( array_unique( (array) $keys ) as $key ) {
+			if ( isset( $cache['meta'] ) && array_key_exists( $key, $cache['meta'] ) ) {
+				continue;
+			}
+
+			$raw_values = isset( $all_meta[ $key ] ) ? array_values( (array) $all_meta[ $key ] ) : [];
+
+			// Large values (page builder data) stay out of the cache, the same as in sd_get_post_meta().
+			if ( strlen( implode( '', $raw_values ) ) <= SUREDASHBOARD_READ_CACHE_MAX_BYTES ) {
+				$cache['meta'][ $key ] = $raw_values;
+				$changed               = true;
+			}
+		}
+
+		if ( $changed ) {
+			sd_read_cache_set( $post_id, $cache, $versions[ $post_id ] );
+		}
+	}
+}
+
+/**
  * Update post meta.
  *
  * @param int    $post_id Post ID.

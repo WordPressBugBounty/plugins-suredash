@@ -2251,6 +2251,15 @@ class Helper {
 		}
 
 		if ( ! empty( $query ) && is_array( $query ) ) {
+			// Load posts, groups, authors and meta in batches, so the loop below runs no query per post.
+			$post_ids   = array_map( 'absint', array_column( $query, 'ID' ) );
+			$author_ids = array_unique( array_map( 'absint', array_column( $query, 'post_author' ) ) );
+
+			_prime_post_caches( $post_ids, false, false );
+			update_object_term_cache( $post_ids, SUREDASHBOARD_FEED_POST_TYPE );
+			sd_prime_post_meta( $post_ids, [ 'visibility_scope', 'custom_post_cover_image', 'custom_post_embed_media' ] );
+			cache_users( $author_ids );
+
 			foreach ( $query as $post ) {
 				if ( empty( $post['ID'] ) ) {
 					continue;
@@ -2283,7 +2292,7 @@ class Helper {
 						'url'   => admin_url( 'edit-comments.php?p=' . $feed_id ),
 					],
 					'is_restricted'           => suredash_get_post_backend_restriction( $feed_id ),
-					'comment_status'          => get_post_field( 'comment_status', $post['ID'] ) ?? 'closed',
+					'comment_status'          => $post['comment_status'] ?? 'closed',
 					'visibility_scope'        => sd_get_post_meta( $feed_id, 'visibility_scope', true ) ?? '',
 					'custom_post_cover_image' => sd_get_post_meta( $feed_id, 'custom_post_cover_image', true ) ?? '',
 					'custom_post_embed_media' => sd_get_post_meta( $feed_id, 'custom_post_embed_media', true ) ?? '',

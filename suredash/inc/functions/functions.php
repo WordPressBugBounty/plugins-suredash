@@ -592,7 +592,7 @@ function suredash_portal() {
  * @return bool
  */
 function suredash_cpt() {
-	if ( is_singular( SUREDASHBOARD_FEED_POST_TYPE ) || is_post_type_archive( SUREDASHBOARD_FEED_POST_TYPE ) || is_tax( SUREDASHBOARD_FEED_TAXONOMY ) || is_singular( SUREDASHBOARD_SUB_CONTENT_POST_TYPE ) ) {
+	if ( is_singular( SUREDASHBOARD_FEED_POST_TYPE ) || is_post_type_archive( SUREDASHBOARD_FEED_POST_TYPE ) || is_tax( SUREDASHBOARD_FEED_TAXONOMY ) || is_singular( SUREDASHBOARD_SUB_CONTENT_POST_TYPE ) || is_post_type_archive( SUREDASHBOARD_SUB_CONTENT_POST_TYPE ) ) {
 		return true;
 	}
 

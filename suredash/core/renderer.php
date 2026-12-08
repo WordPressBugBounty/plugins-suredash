@@ -48,6 +48,7 @@ class Renderer {
 		add_action( 'template_redirect', [ $this, 'handle_portal_redirection' ], 9 );
 		add_action( 'template_redirect', [ $this, 'redirect_portal_page_space' ], 9 );
 		add_action( 'template_redirect', [ $this, 'redirect_to_login' ] );
+		add_action( 'template_redirect', [ $this, 'redirect_content_archive' ], 11 );
 		add_filter( 'template_include', [ $this, 'update_templates' ], 999 );
 		add_filter( 'body_class', [ $this, 'add_body_class' ] );
 
@@ -579,6 +580,33 @@ class Renderer {
 			wp_safe_redirect( $redirect_url );
 			exit;
 		}
+	}
+
+	/**
+	 * Send visitors from the lesson and resource archive (and its feed) to the portal home.
+	 *
+	 * SureDash shows lessons and resources inside the portal only, so the post type
+	 * archive has no page of its own and would otherwise list every title.
+	 * Runs after redirect_to_login(), so guests on a private community still go to login.
+	 *
+	 * Reads the post_type query var instead of is_post_type_archive(), which is false
+	 * for the array form (?post_type[]=community-content), including its feed and search.
+	 *
+	 * @since 1.13.5
+	 * @return void
+	 */
+	public function redirect_content_archive(): void {
+		if ( is_singular() || is_404() ) {
+			return;
+		}
+
+		$requested = (array) get_query_var( 'post_type' );
+		if ( ! in_array( SUREDASHBOARD_SUB_CONTENT_POST_TYPE, $requested, true ) ) {
+			return;
+		}
+
+		wp_safe_redirect( home_url( '/' . suredash_get_community_slug() . '/' ) );
+		exit;
 	}
 
 	/**

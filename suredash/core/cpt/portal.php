@@ -66,6 +66,7 @@ class Portal {
 				'show_in_nav_menus'   => true,
 				'exclude_from_search' => true,
 				'has_archive'         => true,
+				'randomable'          => false, // Keep spaces out of the WordPress 7.2 /random/ redirect.
 				'show_in_rest'        => true,
 				'rewrite'             => apply_filters(
 					'suredash_portal_rewrite_rules',

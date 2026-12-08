@@ -63,6 +63,7 @@ class Content {
 				'show_in_nav_menus'   => true,
 				'exclude_from_search' => true,
 				'has_archive'         => true,
+				'randomable'          => false, // Keep lessons and other content out of the WordPress 7.2 /random/ redirect.
 				'show_in_rest'        => true,
 				'rewrite'             => apply_filters(
 					'suredash_community_content_rewrite_rules',

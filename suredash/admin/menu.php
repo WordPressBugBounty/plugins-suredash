@@ -410,7 +410,6 @@ class Menu {
 					'ai_connectors'                 => AI_Post_Summarizer::get_instance()->get_connected_providers(),
 					'connectors_url'                => admin_url( 'options-connectors.php' ),
 					'site_url'                      => get_site_url(),
-					'all_community_posts'           => Helper::get_community_posts(),
 					'community_posts_count'         => sd_count_posts( SUREDASHBOARD_FEED_POST_TYPE ),
 					'view_members_link'             => admin_url( 'users.php' ),
 					'is_site_editor_screen'         => $pagenow === 'site-editor.php',
@@ -632,6 +631,16 @@ class Menu {
 			'Navigation',
 		);
 
+		$uncategorized_items = Controller::get_query_uncategorized_items(
+			'Backend_Feeds',
+			[]
+		);
+
+		// Load the posts and the meta of all spaces at once, so the loops below run no query per space.
+		$space_ids = array_map( 'absint', array_merge( array_column( (array) $results, 'ID' ), array_column( (array) $uncategorized_items, 'ID' ) ) );
+		_prime_post_caches( $space_ids, false, false );
+		sd_prime_post_meta( $space_ids, array_keys( PostMeta::get_post_dataset() ) );
+
 		if ( ! empty( $results ) ) {
 			$space_groups = array_reduce(
 				$results,
@@ -714,11 +723,6 @@ class Menu {
 		}
 
 		// Prepare uncategorized items dataset.
-		$uncategorized_items = Controller::get_query_uncategorized_items(
-			'Backend_Feeds',
-			[]
-		);
-
 		if ( ! empty( $uncategorized_items ) ) {
 			$term_name   = __( 'Uncategorized', 'suredash' );
 			$query_posts = [];

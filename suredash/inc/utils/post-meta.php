@@ -446,6 +446,16 @@ class PostMeta {
 			return $section_loop;
 		}
 
+		// Load all lesson posts and their meta at once.
+		$lesson_ids = [];
+		foreach ( $section_loop as $section ) {
+			foreach ( is_array( $section['section_medias'] ?? null ) ? $section['section_medias'] : [] as $media ) {
+				$lesson_ids[] = absint( $media['value'] ?? 0 );
+			}
+		}
+		_prime_post_caches( array_filter( $lesson_ids ), false, false );
+		sd_prime_post_meta( $lesson_ids, [ 'content_type' ] );
+
 		foreach ( $section_loop as $section_index => $section ) {
 			if ( isset( $section['section_medias'] ) && is_array( $section['section_medias'] ) ) {
 				foreach ( $section['section_medias'] as $media_index => $media ) {

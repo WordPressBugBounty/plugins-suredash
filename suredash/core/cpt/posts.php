@@ -65,6 +65,7 @@ class Posts {
 				'show_in_nav_menus'   => true,
 				'exclude_from_search' => true,
 				'has_archive'         => true,
+				'randomable'          => false, // Keep community posts out of the WordPress 7.2 /random/ redirect.
 				'show_in_rest'        => true,
 				'rewrite'             => apply_filters(
 					'suredash_community_post_rewrite_rules',
