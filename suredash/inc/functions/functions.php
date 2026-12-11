@@ -2962,7 +2962,7 @@ function suredash_get_default_value_with_unit( $value ) {
 function suredash_sanitize_css_value( $value ) {
 	$value = trim( strval( $value ) );
 
-	if ( $value === '' || preg_match( '#[<>{};@\\\\]|/\*|\burl\s*\(|\bexpression\s*\(#i', $value ) ) {
+	if ( $value === '' || preg_match( '#[<>{};@\\\\]|/\*|url\s*\(|expression\s*\(#i', $value ) ) {
 		return '';
 	}
 
@@ -3336,4 +3336,20 @@ function suredash_replace_content_with_post_content( $blocks ) {
 	}
 
 	return $blocks;
+}
+
+/**
+ * Reduce a block's block_id attribute to letters, digits, dashes and underscores.
+ *
+ * The block_id is read straight from saved post content (parse_blocks() skips the
+ * attribute schema), so a Contributor can store any string in it. It is used in
+ * CSS selectors, HTML IDs and inline scripts, so only safe characters may pass.
+ *
+ * @since 1.13.6
+ *
+ * @param mixed $block_id Raw block_id attribute.
+ * @return string
+ */
+function suredash_sanitize_block_id( $block_id ) {
+	return is_string( $block_id ) ? sanitize_html_class( $block_id ) : '';
 }

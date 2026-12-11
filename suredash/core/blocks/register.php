@@ -295,7 +295,7 @@ class Register {
 		}
 
 		foreach ( $blocks as $block ) {
-			if ( $block['blockName'] === $block_name && is_array( $block['attrs'] ) && $block['attrs']['block_id'] === $block_id ) {
+			if ( $block['blockName'] === $block_name && is_array( $block['attrs'] ) && suredash_sanitize_block_id( $block['attrs']['block_id'] ?? '' ) === suredash_sanitize_block_id( $block_id ) ) {
 				$attributes[ $block_name ] = $block['attrs'];
 				if ( is_array( $block['innerBlocks'] ) && count( $block['innerBlocks'] ) ) {
 					foreach ( $block['innerBlocks'] as $inner_block ) {
@@ -327,6 +327,9 @@ class Register {
 	 * @since 0.0.1
 	 */
 	public function enqueue_front_assets( $block_attr, $block_id ): void {
+		// The ID ends up in a style handle and the inline init script, so keep it to safe characters.
+		$block_id = suredash_sanitize_block_id( $block_id );
+
 		// Initialize an array to hold the font family and weight combinations.
 		$font_families = [];
 
@@ -406,11 +409,14 @@ class Register {
 			$block_id
 		);
 
+		// Hex flags keep quotes, < and & from closing the string or the script tag.
+		$json_flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+
 		ob_start();
 		?>
 			<script>
 				window.addEventListener( 'load', function() {
-					SureDashRegister.init( '<?php echo esc_attr( $selector ); ?>', <?php echo wp_json_encode( $register_options ); ?> );
+					SureDashRegister.init( <?php echo wp_json_encode( $selector, $json_flags ); ?>, <?php echo wp_json_encode( $register_options, $json_flags ); ?> );
 				});
 			</script>
 		<?php
@@ -436,6 +442,8 @@ class Register {
 	 * @return string|false|null
 	 */
 	public function render_html( $attributes, $content ) {
+		$attributes['block_id'] = suredash_sanitize_block_id( $attributes['block_id'] ?? '' );
+
 		$wrapper_classes = [
 			'uagb-block-' . $attributes['block_id'],
 			'wp-block-suredash-register',

@@ -142,7 +142,7 @@ class Dynamic {
 		?>
 			<style id="sd-style-frontend">
 				<?php
-					echo self::$stylesheet; //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo wp_strip_all_tags( self::$stylesheet ); //phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS: values are validated in Helper::generate_css(), and no tag can close this style tag.
 				?>
 			</style>
 		<?php
@@ -277,7 +277,7 @@ class Dynamic {
 			if ( isset( $block['attrs'] ) && is_array( $block['attrs'] ) ) {
 				$block_attr = $block['attrs'];
 				if ( isset( $block_attr['block_id'] ) ) {
-					$block_id = $block_attr['block_id'];
+					$block_id = suredash_sanitize_block_id( $block_attr['block_id'] );
 				}
 			}
 

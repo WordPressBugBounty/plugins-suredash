@@ -407,11 +407,12 @@ class Helper {
 						continue;
 					}
 
-					if ( ! empty( $val ) && is_array( $val ) ) {
-						foreach ( $val as $key => $css_value ) {
-							$css .= $key . ': ' . $css_value . ';';
+					if ( ! empty( $val ) || $val === 0 ) {
+						$val = self::sanitize_css_declaration_value( $j, $val );
+						if ( $val === '' ) {
+							continue;
 						}
-					} elseif ( ! empty( $val ) || $val === 0 ) {
+
 						if ( $j === 'font-family' ) {
 							$css .= $j . ': "' . $val . '";';
 						} else {
@@ -1069,7 +1070,7 @@ class Helper {
 						$position_value                    = $position['x'] * 100 . '% ' . $position['y'] * 100 . '%';
 						$gen_bg_css['background-position'] = $position_value;
 					} elseif ( $custom_position === 'custom' ) {
-						$position_value                    = $bg_obj['centralizedPosition'] === false ? $custom_x_position . ' ' . $custom_y_position : 'calc(50% +  ' . $custom_x_position . ') calc(50% + ' . $custom_y_position . ')';
+						$position_value                    = ( $bg_obj['centralizedPosition'] ?? null ) === false ? $custom_x_position . ' ' . $custom_y_position : 'calc(50% +  ' . $custom_x_position . ') calc(50% + ' . $custom_y_position . ')';
 						$gen_bg_css['background-position'] = $position_value;
 					}
 
@@ -3160,6 +3161,47 @@ class Helper {
 			'title' => $title,
 			'emoji' => $emoji,
 		];
+	}
+
+	/**
+	 * Validate a value before it goes into a generated CSS declaration.
+	 *
+	 * The values come from block attributes, which a Contributor can set to any
+	 * string or array, and the CSS is printed inside a style tag.
+	 *
+	 * @param string|int $property CSS property name.
+	 * @param mixed      $value    CSS value.
+	 * @since 1.13.6
+	 *
+	 * @return string The value, or an empty string when it is not safe.
+	 */
+	private static function sanitize_css_declaration_value( $property, $value ) {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+
+		$value = trim( (string) $value );
+
+		// Helper::get_background_obj() ends these three values with a semicolon.
+		if ( in_array( $property, [ 'background', 'background-color', 'background-image' ], true ) ) {
+			$value = rtrim( $value, '; ' );
+		}
+
+		$checked = $value;
+
+		// Only a background image declaration carries an image, so only it may hold a url().
+		// A URL may hold an `@` (image@2x.png), so each url() is checked on its own and then left out.
+		if ( $property === 'background-image' ) {
+			$checked = preg_replace_callback(
+				'#url\(\s*(["\']?)[^\s"\'()<>{}\\\\;*]+\1\s*\)#i',
+				static function () {
+					return '()';
+				},
+				$value
+			);
+		}
+
+		return suredash_sanitize_css_value( (string) $checked ) === '' ? '' : $value;
 	}
 
 	/**

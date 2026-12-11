@@ -997,6 +997,9 @@ class Login {
 	 * @since 0.0.1
 	 */
 	public function enqueue_front_assets( $block_attr, $block_id ): void {
+		// The ID ends up in a style handle and the inline init script, so keep it to safe characters.
+		$block_id = suredash_sanitize_block_id( $block_id );
+
 		// Initialize an array to hold the font family and weight combinations.
 		$font_families = [];
 
@@ -1075,11 +1078,14 @@ class Login {
 			$block_id
 		);
 
+		// Hex flags keep quotes, < and & from closing the string or the script tag.
+		$json_flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+
 		ob_start();
 		?>
 			<script>
 				window.addEventListener( 'load', function() {
-					SureDashLogin.init( '<?php echo esc_attr( $selector ); ?>', <?php echo wp_json_encode( $login_block_options ); ?> );
+					SureDashLogin.init( <?php echo wp_json_encode( $selector, $json_flags ); ?>, <?php echo wp_json_encode( $login_block_options, $json_flags ); ?> );
 
 					<?php
 					// phpcs:ignore WordPress.PHP.YodaConditions -- Non-Yoda required by PHP Insights (Slevomat) standard.
@@ -1244,6 +1250,8 @@ class Login {
 				array_push( $z_index_wrap, $z_index_mobile );
 			}
 		}
+
+		$attributes['block_id'] = suredash_sanitize_block_id( $attributes['block_id'] ?? '' );
 
 		$wrapper_classes = [
 			'uagb-block-' . $attributes['block_id'],

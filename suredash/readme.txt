@@ -4,7 +4,7 @@ Tags: community, membership, courses, user dashboard, discussion forum
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.13.5
+Stable tag: 1.13.6
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -161,6 +161,9 @@ We take plugin security seriously. Report vulnerabilities through our [Bug Bount
 * [Try Live Demo](https://zipwp.org/plugins/suredash/)
 
 == Changelog ==
+= 2026-12-11 - version 1.13.6 =
+* Fix: This update addressed a security bug. Props to Patchstack for reporting it responsibly to our team. Please make sure you are using the latest version on your website.
+
 = 2026-12-08 - version 1.13.5 =
 * Improvement: Compatibility with WordPress 7.2. Spaces, community posts and lessons stay out of its new random post feature.
 * Improvement: Faster SureDash admin screens. Spaces, Posts, Users and Notifications run far fewer database queries on large sites.
